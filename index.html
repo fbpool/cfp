@@ -46,18 +46,13 @@ label { display:block; font-weight:700; font-size:14px; }
 input { display:block; width:100%; min-width:0; padding:11px; margin-top:5px; border:1px solid #aab4be; border-radius:7px; font:inherit; color:var(--ink); }
 input[aria-invalid="true"] { border:2px solid #b3261e; padding:10px; }
 .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
-#message,#reviewMessage { margin:10px 0 0; font-weight:600; }
+#message { margin:10px 0 0; font-weight:600; }
 .error { color:#a1221b; }
 .success { color:#22643d; }
 .warning { color:#805300; }
 [hidden] { display:none !important; }
-#review, #receipt { scroll-margin-top:16px; }
+#receipt { scroll-margin-top:16px; }
 h2 { font-size:20px; margin:0 0 10px; }
-.review-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
-.review-grid h3 { font-size:15px; margin:0 0 5px; }
-.review-grid ul { list-style:none; padding:0; margin:0; }
-.review-grid li { padding:5px 0; border-bottom:1px solid #e7eaed; overflow-wrap:anywhere; }
-#receiptDetails { white-space:pre-wrap; overflow-wrap:anywhere; background:#f4f6f8; padding:12px; border-radius:8px; font:14px/1.5 Arial,sans-serif; }
 @media(max-width:850px) {
   main { padding:20px 14px 36px; }
   .bracket { grid-template-columns:1fr; gap:24px; }
@@ -65,10 +60,10 @@ h2 { font-size:20px; margin:0 0 10px; }
   .games { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .round:last-child .games { grid-template-columns:1fr; }
   .round:not(:last-child) .game::after { display:none; }
-  .fields,.review-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
-@media(max-width:480px) { .games,.fields,.review-grid { grid-template-columns:1fr; } .panel { padding:14px; } .actions button { flex:1 1 auto; } }
-@media print { body { background:white; } main { padding:0; } button:not(.team), #entry, #review, #message, #deadlineNotice { display:none!important; } .bracket { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; } .games { display:flex; } .round:not(:last-child) .game::after { display:none; } .team { print-color-adjust:exact; -webkit-print-color-adjust:exact; } }
+@media(max-width:480px) { .games,.fields { grid-template-columns:1fr; } .panel { padding:14px; } .actions button { flex:1 1 auto; } }
+@media print { body { background:white; } main { padding:0; } button:not(.team), #entry, #message, #deadlineNotice { display:none!important; } .bracket { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; } .games { display:flex; } .round:not(:last-child) .game::after { display:none; } .team { print-color-adjust:exact; -webkit-print-color-adjust:exact; } }
 </style>
 </head>
 <body>
@@ -80,7 +75,6 @@ h2 { font-size:20px; margin:0 0 10px; }
 <div class="panel statusbar">
   <div class="progress-area"><strong id="progressText" aria-live="polite">0 of 11 picks completed</strong><progress id="progress" max="11" value="0" aria-label="Bracket completion"></progress></div>
   <button type="button" id="reset">Reset bracket</button>
-  <button type="button" id="copyLink">Copy picks link</button>
 </div>
 <p id="deadlineNotice" class="warning" role="status" hidden></p>
 <div id="bracket" class="bracket" aria-label="Playoff bracket"></div>
@@ -92,23 +86,15 @@ h2 { font-size:20px; margin:0 0 10px; }
     <label for="TP">Championship total points<input id="TP" name="TP" type="number" min="0" max="999" step="1" required inputmode="numeric" placeholder="Combined final score"></label>
   </div>
   <p class="small">Tiebreaker: predict the combined points scored by both teams in the national championship.</p>
-  <div class="actions"><button class="primary" id="reviewButton" type="submit">Review bracket</button></div>
+  <div class="actions"><button class="primary" id="submitButton" type="submit">Submit bracket</button></div>
   <p id="message" role="status" aria-live="polite"></p>
 </form>
-<section id="review" class="panel" hidden aria-labelledby="reviewTitle">
-  <h2 id="reviewTitle" tabindex="-1">Review your entry</h2>
-  <p id="reviewDetails"></p>
-  <div id="reviewPicks" class="review-grid"></div>
-  <p class="small">Please confirm your picks and details. Once sent, this entry will be locked on this page.</p>
-  <div class="actions"><button id="edit" type="button">Edit picks</button><button id="submit" type="button" class="primary">Confirm and submit</button></div>
-  <p id="reviewMessage" role="status" aria-live="polite"></p>
-</section>
 <section id="receipt" class="panel" hidden aria-labelledby="receiptTitle">
   <h2 id="receiptTitle" tabindex="-1">Submission attempt saved</h2>
   <p id="receiptStatus"></p>
-  <pre id="receiptDetails"></pre>
   <p class="small">This is a local copy, not a confirmation from Google Forms. Keep it until the organizer confirms your entry.</p>
-  <div class="actions"><button id="download" type="button">Save entry copy</button><button id="another" type="button" class="primary">Create another bracket</button></div>
+  <div class="actions"><button id="download" type="button">Save entry copy</button><button id="copyLink" type="button">Copy my bracket link</button><button id="another" type="button" class="primary">Create another bracket</button></div>
+  <p id="copyLinkMessage" class="small" role="status" aria-live="polite"></p>
 </section>
 </main>
 <script>
@@ -153,10 +139,13 @@ const GAME_IDS = GAMES.map(game=>game[0]);
 const STORAGE_KEY = 'cfp-bracket-v2-'+CONFIG.year+(CONFIG.testMode?'-test':'');
 const $ = id=>document.getElementById(id);
 let winners = {};
-let triedReview = false;
+let triedSubmit = false;
 let status = 'draft'; // draft, sending, sent, uncertain
 let attempt = null;
-let reviewed = null;
+// Keep entry numbering in memory only, like name and email.
+let entryBaseName = null;
+let entryNumber = 1;
+let suggestedName = null;
 let storageAvailable = true;
 const gameElements = {};
 
@@ -179,8 +168,8 @@ function selectTeam(game,seed) {
   if (status!=='draft' || !GAME_MAP[game] || !seed || !getTeams(game).includes(seed)) return;
   if (winners[game]===seed) return;
   winners=normalizePicks({...winners,[game]:seed});
-  invalidateReview(); saveDraft(); render();
-  if (triedReview) validate(false);
+  saveDraft(); render();
+  if (triedSubmit) validate(false);
 }
 function buildBracket() {
   for (const round of ROUNDS) {
@@ -211,7 +200,7 @@ function render() {
   for (const game of GAME_IDS) {
     const {box,buttons}=gameElements[game];
     const teams=getTeams(game);
-    box.classList.toggle('missing',triedReview && !winners[game] && !locked);
+    box.classList.toggle('missing',triedSubmit && !winners[game] && !locked);
     buttons.forEach(({button,seed,name},index)=>{
       const team=teams[index]; const picked=!!team && winners[game]===team;
       seed.textContent=team?'#'+team:'';
@@ -227,16 +216,13 @@ function render() {
   const count=Object.keys(winners).length;
   $('progress').value=count; $('progressText').textContent=count+' of '+GAME_IDS.length+' picks completed';
   $('reset').disabled=locked;
-  $('copyLink').disabled=count===0 || status==='sending';
+  $('copyLink').disabled=count!==GAME_IDS.length || !['sent','uncertain'].includes(status);
   for (const id of ['name','email','TP']) $(id).disabled=locked;
-  $('reviewButton').disabled=locked || isClosed();
+  $('submitButton').disabled=locked || isClosed();
   $('deadlineNotice').hidden=!isClosed();
   $('deadlineNotice').textContent='The entry deadline has passed. You can still view or edit a practice bracket, but submissions are closed.';
 }
 function announce(message,kind='') { $('message').textContent=message; $('message').className=kind; }
-function invalidateReview() {
-  reviewed=null; $('review').hidden=true; $('reviewMessage').textContent='';
-}
 function readDetails() { return {name:$('name').value.trim(),email:$('email').value.trim(),TP:$('TP').value.trim()}; }
 function validPoints(value) { return /^\d+$/.test(value) && Number.isInteger(Number(value)) && Number(value)>=0 && Number(value)<=999; }
 function validate(focus) {
@@ -252,7 +238,7 @@ function validate(focus) {
   if (!fields.TP) problems.push('Enter a whole-number total between 0 and 999.');
   if (isClosed()) problems.push('The entry deadline has passed.');
   render();
-  announce(problems.length?problems.join(' '):'All selections made. Ready to review.',problems.length?'error':'success');
+  announce(problems.length?problems.join(' '):'All selections made. Ready to submit.',problems.length?'error':'success');
   if (focus && problems.length) {
     const field=Object.keys(fields).find(id=>!fields[id]);
     if (missing.length) {
@@ -310,21 +296,6 @@ function restoreURL() {
     try { history.replaceState(null,'',url.href); } catch(err) { /* local file restrictions */ }
   }
 }
-function buildReview() {
-  if (status!=='draft') return;
-  triedReview=true;
-  if (!validate(true)) return;
-  reviewed={...readDetails(),winners:{...winners}};
-  $('reviewDetails').textContent=reviewed.name+' | '+reviewed.email+' | Championship total points: '+reviewed.TP;
-  $('reviewPicks').replaceChildren();
-  for (const round of ROUNDS) {
-    const column=document.createElement('div'); const heading=document.createElement('h3'); heading.textContent=round.name;
-    const list=document.createElement('ul');
-    for (const [game] of round.games) { const li=document.createElement('li'); li.textContent=teamLabel(winners[game]); list.append(li); }
-    column.append(heading,list); $('reviewPicks').append(column);
-  }
-  $('review').hidden=false; $('reviewTitle').focus();
-}
 function newAttemptID() {
   if (typeof crypto!=='undefined' && typeof crypto.randomUUID==='function') return crypto.randomUUID();
   return CONFIG.year+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,12);
@@ -336,12 +307,13 @@ function makePayload(entry) {
   return payload;
 }
 async function submitEntry() {
-  if (status!=='draft' || !reviewed || !validate(false)) return;
+  if (status!=='draft') return;
+  triedSubmit=true;
+  if (!validate(true)) return;
   const entry={...readDetails(),winners:{...winners}};
-  if (JSON.stringify(entry)!==JSON.stringify(reviewed)) { invalidateReview(); announce('Your entry changed. Please review it again.','error'); return; }
   status='sending'; attempt={id:newAttemptID(),time:new Date().toISOString(),test:CONFIG.testMode};
-  saveDraft(); render(); $('submit').disabled=true; $('edit').disabled=true;
-  $('reviewMessage').textContent=CONFIG.testMode?'Running test submission...':'Sending entry...';
+  saveDraft(); render();
+  announce(CONFIG.testMode?'Running test submission...':'Sending entry...');
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),20000);
   try {
@@ -354,7 +326,7 @@ async function submitEntry() {
   } catch(err) {
     status='uncertain';
   } finally {
-    clearTimeout(timeout); saveDraft(); invalidateReview(); render(); showReceipt(true);
+    clearTimeout(timeout); saveDraft(); render(); showReceipt(true);
   }
 }
 function receiptText() {
@@ -376,16 +348,15 @@ function showReceipt(focus=false) {
   $('receiptTitle').textContent=attempt.test?'Test submission complete':status==='sent'?'Entry request sent':'Submission outcome uncertain';
   $('receiptStatus').textContent=attempt.test?'Test mode is enabled. No data was sent to Google Forms.':status==='sent'?'Your browser sent the entry request, but Google Forms does not provide a verifiable confirmation. Please save this copy.':'The request was interrupted or could not be verified. It may already have been recorded. Save this copy and check with the organizer before submitting the same entry again.';
   $('receiptStatus').className=attempt.test?'success':'warning';
-  $('receiptDetails').textContent=receiptText();
   announce('');
   if (focus) $('receiptTitle').focus();
 }
 function resetEntry(keepContact) {
-  winners={}; triedReview=false; status='draft'; attempt=null; invalidateReview();
+  winners={}; triedSubmit=false; status='draft'; attempt=null;
   $('TP').value='';
   if (!keepContact) { $('name').value=''; $('email').value=''; }
   for (const id of ['name','email','TP']) $(id).removeAttribute('aria-invalid');
-  $('receipt').hidden=true; $('submit').disabled=false; $('edit').disabled=false; announce('');
+  $('receipt').hidden=true; $('copyLinkMessage').textContent=''; announce('');
   // Remove restored picks so a refresh won't bring back the old entry.
   const url=new URL(location.href);
   for (const key of [...GAME_IDS,'year','name','email','TP']) url.searchParams.delete(key);
@@ -393,12 +364,13 @@ function resetEntry(keepContact) {
   saveDraft(); render();
 }
 async function copyPicksLink() {
+  if (!['sent','uncertain'].includes(status)) return;
   const url=new URL(location.href);
   for (const key of [...GAME_IDS,'name','email','TP','year']) url.searchParams.delete(key);
   url.searchParams.set('year',CONFIG.year);
   for (const game of GAME_IDS) if (winners[game]) url.searchParams.set(game,CONFIG.teams[winners[game]]);
   if (validPoints($('TP').value)) url.searchParams.set('TP',$('TP').value);
-  try { await navigator.clipboard.writeText(url.href); announce('Picks link copied. It does not contain your name or email.','success'); }
+  try { await navigator.clipboard.writeText(url.href); $('copyLinkMessage').textContent='Bracket link copied. It does not contain your name or email.'; }
   catch(err) { window.prompt('Copy this link (no name or email):',url.href); }
 }
 function initialize() {
@@ -409,23 +381,32 @@ function initialize() {
   $('deadline').textContent='Entry deadline: '+deadline+' ET'+(CONFIG.testMode?' | TEST MODE - no submissions will be sent.':'');
   buildBracket(); restoreDraft(); restoreURL(); saveDraft(); render();
   if (status==='sent' || status==='uncertain') showReceipt();
-  $('entry').addEventListener('submit',event=>{event.preventDefault();buildReview();});
+  $('entry').addEventListener('submit',event=>{event.preventDefault();submitEntry();});
   for (const id of ['name','email','TP']) $(id).addEventListener('input',()=>{
-    invalidateReview(); if(id==='TP') saveDraft(); if(triedReview) validate(false);
+    if(id==='TP') saveDraft(); if(triedSubmit) validate(false);
   });
-  $('edit').addEventListener('click',()=>{invalidateReview();$('reviewButton').focus();});
-  $('submit').addEventListener('click',submitEntry);
   $('reset').addEventListener('click',()=>{if(confirm('Clear all picks and the tiebreaker?')) resetEntry(true);});
   $('another').addEventListener('click',()=>{
     if (status==='uncertain' && !confirm('The previous request may have been recorded. Start a different entry anyway?')) return;
-    resetEntry(true); $('bracket').scrollIntoView({behavior:'smooth'});
+    const previousName=readDetails().name;
+    if (previousName) {
+      // Increment the base name, not the previous suffixed name.
+      // If the participant edits the suggested name, start a new sequence.
+      if (previousName!==suggestedName) { entryBaseName=previousName; entryNumber=1; }
+      entryNumber++;
+      const suffix=String(entryNumber);
+      suggestedName=entryBaseName.slice(0,150-suffix.length)+suffix;
+    } else { entryBaseName=null; entryNumber=1; suggestedName=null; }
+    resetEntry(true);
+    $('name').value=suggestedName || '';
+    $('bracket').scrollIntoView({behavior:'smooth'});
   });
   $('copyLink').addEventListener('click',copyPicksLink);
   $('download').addEventListener('click',()=>{
     const url=URL.createObjectURL(new Blob([receiptText()],{type:'text/plain;charset=utf-8'}));
     const a=document.createElement('a'); a.href=url; a.download='CFP-'+CONFIG.year+'-'+attempt.id+'.txt'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
-  setInterval(()=>{if(isClosed()) { $('reviewButton').disabled=true; $('submit').disabled=true; $('deadlineNotice').hidden=false; }},1000);
+  setInterval(()=>{if(isClosed()) { $('submitButton').disabled=true; $('deadlineNotice').hidden=false; }},1000);
 }
 initialize();
 </script>
