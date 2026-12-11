@@ -1,257 +1,433 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>1st Annual 2025 College Playoff Bracket</title>
-    <link rel="shortcut icon" href="https://dl.dropboxusercontent.com/s/d8kuo01repoyfif/favicon.ico?raw=1" />
-    <style>
-        body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 20px; }
-        h1 { text-align: center; margin-bottom: 20px; }
-        .bracket-container { display: grid; grid-template-columns: repeat(4, 240px); gap: 40px; justify-content: start; overflow-x: auto; padding-bottom: 20px; }
-        .headings { display: contents; }
-        .heading { font-weight: bold; text-align: center; margin-bottom: 0px; font-size: 1.1em; }
-        .subheading { font-weight: normal; font-size: 0.9em; color: #555; }
-        .round { display: flex; flex-direction: column; justify-content: space-around; }
-        .game { background: white; border: 2px solid #ccc; border-radius: 6px; padding: 10px; transition: 0.2s; }
-        .game.missing { border-color: red; }
-        .team { height: 42px; line-height: 42px; background: #eee; border: 1px solid #aaa; border-radius: 4px; margin-top: 6px; padding-left: 8px; cursor: pointer; transition: 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .team:first-child { margin-top: 0; }
-        .team:hover { background: #d4ffd4; }
-        .selected { background: #9aff9a !important; border-color: #3c8c3c !important; }
-        .form-container { margin-top: 20px; text-align: center; }
-        input[type="text"], input[type="email"], input[type="number"] { padding: 8px; width: 220px; margin: 5px; font-size: 1em; }
-        button { padding: 10px 20px; font-size: 1em; cursor: pointer; }
-        #validationMessage { color: red; text-align: center; margin-bottom: 10px; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>College Playoff Bracket</title>
+<style>
+:root { color-scheme: light; --ink:#202b36; --muted:#56616c; --line:#d5dce2; --green:#22643d; --pale:#e1f5e6; --paper:#fff; }
+* { box-sizing:border-box; }
+body { margin:0; font:16px/1.5 Arial,sans-serif; color:var(--ink); background:#f4f6f8; }
+main { max-width:1220px; margin:auto; padding:28px 20px 48px; }
+h1 { margin:0 0 8px; font-size:clamp(24px,4vw,34px); text-align:center; line-height:1.2; }
+p { margin:8px 0; }
+.intro { max-width:860px; margin:0 auto 20px; text-align:center; }
+.small { font-size:14px; color:var(--muted); }
+.panel { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:18px; margin:16px 0; }
+.statusbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.progress-area { flex:1; min-width:180px; }
+progress { width:100%; height:10px; display:block; margin-top:7px; accent-color:var(--green); }
+button { font:inherit; border:1px solid #aab4be; border-radius:7px; background:#fff; color:var(--ink); padding:10px 14px; cursor:pointer; }
+button:hover:not(:disabled) { background:#eef3f5; }
+button:focus-visible, input:focus-visible { outline:3px solid #3575c7; outline-offset:2px; }
+button:disabled { cursor:default; opacity:.65; }
+.primary { background:#22643d; color:white; border-color:#22643d; font-weight:700; }
+.primary:hover:not(:disabled) { background:#174b2c; }
+.bracket { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:24px; margin:22px 0; }
+.round { display:flex; flex-direction:column; min-width:0; }
+.round h2 { font-size:17px; margin:0 0 14px; text-align:center; line-height:1.3; min-height:44px; }
+.games { display:flex; flex:1; flex-direction:column; justify-content:space-around; gap:16px; }
+.game { position:relative; background:#fff; border:1px solid #c9d1d9; border-radius:10px; padding:10px; }
+.game.missing { border:2px solid #b3261e; padding:9px; }
+.game-caption { font-size:12px; font-weight:700; color:var(--muted); margin:0 0 6px; }
+.team { display:flex; width:100%; align-items:center; gap:8px; min-height:46px; text-align:left; padding:8px 9px; margin:5px 0 0; background:#f0f2f4; border:1px solid #c7ced5; }
+.team .seed { font-size:12px; font-weight:700; color:#53616c; min-width:23px; }
+.team .team-name { flex:1; overflow-wrap:anywhere; }
+.team .check { font-weight:700; visibility:hidden; }
+.team.selected { background:var(--pale); border-color:#37804f; color:#164b2d; font-weight:700; }
+.team.selected .check { visibility:visible; }
+.team.selected:hover:not(:disabled) { background:#d1eed9; }
+.team.placeholder { font-size:13px; color:var(--muted); background:#fafbfc; border-style:dashed; }
+.team:disabled.selected { opacity:1; }
+.round:not(:last-child) .game::after { content:''; position:absolute; left:100%; top:50%; width:24px; border-top:1px solid #aab4be; pointer-events:none; }
+.fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+label { display:block; font-weight:700; font-size:14px; }
+input { display:block; width:100%; min-width:0; padding:11px; margin-top:5px; border:1px solid #aab4be; border-radius:7px; font:inherit; color:var(--ink); }
+input[aria-invalid="true"] { border:2px solid #b3261e; padding:10px; }
+.actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
+#message,#reviewMessage { margin:10px 0 0; font-weight:600; }
+.error { color:#a1221b; }
+.success { color:#22643d; }
+.warning { color:#805300; }
+[hidden] { display:none !important; }
+#review, #receipt { scroll-margin-top:16px; }
+h2 { font-size:20px; margin:0 0 10px; }
+.review-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+.review-grid h3 { font-size:15px; margin:0 0 5px; }
+.review-grid ul { list-style:none; padding:0; margin:0; }
+.review-grid li { padding:5px 0; border-bottom:1px solid #e7eaed; overflow-wrap:anywhere; }
+#receiptDetails { white-space:pre-wrap; overflow-wrap:anywhere; background:#f4f6f8; padding:12px; border-radius:8px; font:14px/1.5 Arial,sans-serif; }
+@media(max-width:850px) {
+  main { padding:20px 14px 36px; }
+  .bracket { grid-template-columns:1fr; gap:24px; }
+  .round h2 { min-height:0; text-align:left; margin-bottom:10px; }
+  .games { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .round:last-child .games { grid-template-columns:1fr; }
+  .round:not(:last-child) .game::after { display:none; }
+  .fields,.review-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:480px) { .games,.fields,.review-grid { grid-template-columns:1fr; } .panel { padding:14px; } .actions button { flex:1 1 auto; } }
+@media print { body { background:white; } main { padding:0; } button:not(.team), #entry, #review, #message, #deadlineNotice { display:none!important; } .bracket { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; } .games { display:flex; } .round:not(:last-child) .game::after { display:none; } .team { print-color-adjust:exact; -webkit-print-color-adjust:exact; } }
+</style>
 </head>
 <body>
-
-<h1>1st Annual 2025 College Playoff Bracket</h1>
-<p>Pick the winner of each game. The most correct responses wins. $20 per sheet and you can play as many sheets as you like. Payouts will be determined based on the number of people in the pool. Payments can be sent to: Venmo @dan-giusti | Apple Pay 617-312-8199 | Cashapp namg81<br><br>
-
-<div class="bracket-container">
-  <div class="headings">
-    <div class="heading">Round 1</div>
-    <div class="heading">Quarterfinals</div>
-    <div class="heading">Semifinals<br /></div>
-    <div class="heading">National Championship</div>
-  </div>
-
-  <div class="round">
-    <div class="game" data-game="R1G1">
-      <div class="team" onclick="selectTeam('R1G1','Oregon')">#5 Oregon</div>
-      <div class="team" onclick="selectTeam('R1G1','James Madison')">#12 James Madison</div>
-    </div>
-    <div class="game" data-game="R1G2">
-      <div class="team" onclick="selectTeam('R1G2','Oklahoma')">#8 Oklahoma</div>
-      <div class="team" onclick="selectTeam('R1G2','Alabama')">#9 Alabama</div>
-    </div>
-    <div class="game" data-game="R1G3">
-      <div class="team" onclick="selectTeam('R1G3','Ole Miss')">#6 Ole Miss</div>
-      <div class="team" onclick="selectTeam('R1G3','Tulane')">#11 Tulane</div>
-    </div>
-    <div class="game" data-game="R1G4">
-      <div class="team" onclick="selectTeam('R1G4','Texas A&M')">#7 Texas A&M</div>
-      <div class="team" onclick="selectTeam('R1G4','Miami')">#10 Miami</div>
-    </div>
-  </div>
-
-  <div class="round">
-    <div class="game" data-game="QF1">
-      <div class="team" id="QF1T1" onclick="selectTeam('QF1', getWinnerName('R1G1'))"></div>
-      <div class="team" onclick="selectTeam('QF1','Texas Tech')">#4 Texas Tech</div>
-    </div>
-    <div class="game" data-game="QF2">
-      <div class="team" id="QF2T1" onclick="selectTeam('QF2', getWinnerName('R1G2'))"></div>
-      <div class="team" onclick="selectTeam('QF2','Indiana')">#1 Indiana</div>
-    </div>
-    <div class="game" data-game="QF3">
-      <div class="team" id="QF3T1" onclick="selectTeam('QF3', getWinnerName('R1G3'))"></div>
-      <div class="team" onclick="selectTeam('QF3','Georgia')">#3 Georgia</div>
-    </div>
-    <div class="game" data-game="QF4">
-      <div class="team" id="QF4T1" onclick="selectTeam('QF4', getWinnerName('R1G4'))"></div>
-      <div class="team" onclick="selectTeam('QF4','Ohio State')">#2 Ohio State</div>
-    </div>
-  </div>
-
-  <div class="round">
-      <div class="game" data-game="SF1">
-          <div class="team" id="SF1T1" onclick="selectTeam('SF1', getWinnerName('QF1'))"></div>
-          <div class="team" id="SF1T2" onclick="selectTeam('SF1', getWinnerName('QF2'))"></div>
-      </div>
-      <div class="game" data-game="SF2">
-          <div class="team" id="SF2T1" onclick="selectTeam('SF2', getWinnerName('QF3'))"></div>
-          <div class="team" id="SF2T2" onclick="selectTeam('SF2', getWinnerName('QF4'))"></div>
-      </div>
-  </div>
-
-  <div class="round">
-      <div class="game" data-game="CH">
-          <div class="team" id="CHT1" onclick="selectTeam('CH', getWinnerName('SF1'))"></div>
-          <div class="team" id="CHT2" onclick="selectTeam('CH', getWinnerName('SF2'))"></div>
-      </div>
-  </div>
+<main>
+<h1 id="title"></h1>
+<div class="intro">
+  <p id="rules"></p><p id="payment" class="small"></p><p id="deadline" class="small"></p>
 </div>
-
-<div id="validationMessage"></div>
-
-<div class="form-container">
-    <input type="number" id="TP" placeholder="Championship Total Points" min="0" max="999" />
-    <br/>
-    <input type="text" id="name" placeholder="Name" />
-    <input type="email" id="email" placeholder="Email" />
-    <br/>
-    <button onclick="validateAndSubmit()">Submit</button>
+<div class="panel statusbar">
+  <div class="progress-area"><strong id="progressText" aria-live="polite">0 of 11 picks completed</strong><progress id="progress" max="11" value="0" aria-label="Bracket completion"></progress></div>
+  <button type="button" id="reset">Reset bracket</button>
+  <button type="button" id="copyLink">Copy picks link</button>
 </div>
-
+<p id="deadlineNotice" class="warning" role="status" hidden></p>
+<div id="bracket" class="bracket" aria-label="Playoff bracket"></div>
+<form id="entry" class="panel" novalidate>
+  <h2>Entry details</h2>
+  <div class="fields">
+    <label for="name">Name<input id="name" name="name" autocomplete="name" required maxlength="150" placeholder="Your name"></label>
+    <label for="email">Email<input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></label>
+    <label for="TP">Championship total points<input id="TP" name="TP" type="number" min="0" max="999" step="1" required inputmode="numeric" placeholder="Combined final score"></label>
+  </div>
+  <p class="small">Tiebreaker: predict the combined points scored by both teams in the national championship.</p>
+  <div class="actions"><button class="primary" id="reviewButton" type="submit">Review bracket</button></div>
+  <p id="message" role="status" aria-live="polite"></p>
+</form>
+<section id="review" class="panel" hidden aria-labelledby="reviewTitle">
+  <h2 id="reviewTitle" tabindex="-1">Review your entry</h2>
+  <p id="reviewDetails"></p>
+  <div id="reviewPicks" class="review-grid"></div>
+  <p class="small">Please confirm your picks and details. Once sent, this entry will be locked on this page.</p>
+  <div class="actions"><button id="edit" type="button">Edit picks</button><button id="submit" type="button" class="primary">Confirm and submit</button></div>
+  <p id="reviewMessage" role="status" aria-live="polite"></p>
+</section>
+<section id="receipt" class="panel" hidden aria-labelledby="receiptTitle">
+  <h2 id="receiptTitle" tabindex="-1">Submission attempt saved</h2>
+  <p id="receiptStatus"></p>
+  <pre id="receiptDetails"></pre>
+  <p class="small">This is a local copy, not a confirmation from Google Forms. Keep it until the organizer confirms your entry.</p>
+  <div class="actions"><button id="download" type="button">Save entry copy</button><button id="another" type="button" class="primary">Create another bracket</button></div>
+</section>
+</main>
 <script>
-const teams = {
-    "Indiana": {seed: 1, name: "Indiana"}, "Ohio State": {seed: 2, name: "Ohio State"},
-    "Georgia": {seed: 3, name: "Georgia"}, "Texas Tech": {seed: 4, name: "Texas Tech"},
-    "Oregon": {seed: 5, name: "Oregon"}, "Ole Miss": {seed: 6, name: "Ole Miss"},
-    "Texas A&M": {seed: 7, name: "Texas A&M"}, "Oklahoma": {seed: 8, name: "Oklahoma"},
-    "Alabama": {seed: 9, name: "Alabama"}, "Miami": {seed: 10, name: "Miami"},
-    "Tulane": {seed: 11, name: "Tulane"}, "James Madison": {seed: 12, name: "James Madison"}
+'use strict';
+// ================================================================
+// ANNUAL CONFIGURATION: update this section for the next season.
+// Google Forms fields below are inherited from the 2025 version.
+// Use a fresh form (or separate response sheet) for the new season.
+// Set testMode true to exercise submission without sending any data.
+// ================================================================
+const CONFIG = {
+  year: 2026,
+  title: '2nd Annual 2026 College Playoff Bracket',
+  entryFee: 20,
+  payment: 'Venmo @dan-giusti | Apple Pay 617-312-8199 | Cashapp namg81',
+  deadline: '2026-12-18T20:00:00-05:00', // First playoff kickoff (ET)
+  testMode: false,
+  teams: {
+    1:'Georgia', 2:'Utah', 3:'Notre Dame', 4:'Wake Forest',
+    5:'Texas', 6:'Tennessee', 7:'Miami', 8:'BYU',
+    9:'Indiana', 10:'Texas Tech', 11:'Iowa', 12:'Boise State'
+  },
+  formURL: 'https://docs.google.com/forms/d/e/1FAIpQLSe6ak-5Hl4Cui5nGmhZWNtipwdP2OpskMtST3lH_d-rNDylqw/formResponse',
+  entryIDs: {
+    name:'257403214', email:'710747034', R1G1:'3192731', R1G2:'228298947',
+    R1G3:'211151388', R1G4:'1001170552', QF1:'1411199850', QF2:'367488223',
+    QF3:'802216188', QF4:'7428646', SF1:'29966834', SF2:'1434513780',
+    CH:'111311380', TP:'1824678700'
+  }
 };
-
+// Numeric slots refer to seeds; string slots refer to earlier games.
+// Preserve the original form's game IDs and ordering.
+const ROUNDS = [
+  {name:'Round 1', games:[['R1G1',5,12],['R1G2',8,9],['R1G3',6,11],['R1G4',7,10]]},
+  {name:'Quarterfinals', games:[['QF1','R1G1',4],['QF2','R1G2',1],['QF3','R1G3',3],['QF4','R1G4',2]]},
+  {name:'Semifinals', games:[['SF1','QF1','QF2'],['SF2','QF3','QF4']]},
+  {name:'National Championship', games:[['CH','SF1','SF2']]}
+];
+const GAMES = ROUNDS.flatMap(round=>round.games);
+const GAME_MAP = Object.fromEntries(GAMES.map(game=>[game[0],game.slice(1)]));
+const GAME_IDS = GAMES.map(game=>game[0]);
+const STORAGE_KEY = 'cfp-bracket-v2-'+CONFIG.year+(CONFIG.testMode?'-test':'');
+const $ = id=>document.getElementById(id);
 let winners = {};
-let triedSubmit = false;
-let lastSubmissionData = null;
+let triedReview = false;
+let status = 'draft'; // draft, sending, sent, uncertain
+let attempt = null;
+let reviewed = null;
+let storageAvailable = true;
+const gameElements = {};
 
-const nextGames = {
-    "R1G1": ["QF1T1"], "R1G2": ["QF2T1"], "R1G3": ["QF3T1"], "R1G4": ["QF4T1"],
-    "QF1": ["SF1T1"], "QF2": ["SF1T2"], "QF3": ["SF2T1"], "QF4": ["SF2T2"],
-    "SF1": ["CHT1"], "SF2": ["CHT2"]
-};
-
-const entryIDs = {
-    "name": "257403214", "email": "710747034", "R1G1": "3192731", "R1G2": "228298947",
-    "R1G3": "211151388", "R1G4": "1001170552", "QF1": "1411199850", "QF2": "367488223",
-    "QF3": "802216188", "QF4": "7428646", "SF1": "29966834", "SF2": "1434513780",
-    "CH": "111311380", "TP": "1824678700"
-};
-
-// --- RESTORED ORIGINAL LOGIC ---
-function getWinner(game) { return winners[game] || ""; }
-function getSeededName(teamName) { if (!teamName) return ""; return teams[teamName] ? "#" + teams[teamName].seed + " " + teams[teamName].name : teamName; }
-function getWinnerName(game) { return getWinner(game); }
-
-function clearDownstream(game) {
-    if (!nextGames[game]) return;
-    const advancingTeam = winners[game];
-    nextGames[game].forEach(slotId => {
-        const slotEl = document.getElementById(slotId);
-        if (!slotEl) return;
-        const parentGameEl = slotEl.closest('.game');
-        const parentGame = parentGameEl.dataset.game;
-        slotEl.textContent = getSeededName(advancingTeam);
-        if (winners[parentGame]) {
-            const currentPick = winners[parentGame];
-            if (currentPick === advancingTeam) return;
-            const fixedTeamsInGame = getFixedTeamsInGame(parentGame);
-            if (fixedTeamsInGame.includes(currentPick)) return;
-            const sourceGame = getSourceGameForSlot(slotId);
-            if (sourceGame === game && currentPick !== advancingTeam) {
-                delete winners[parentGame];
-                clearDownstream(parentGame);
-            }
-        }
+function teamLabel(seed) { return seed ? '#'+seed+' '+CONFIG.teams[seed] : ''; }
+function getTeams(game, picks=winners) {
+  return GAME_MAP[game].map(slot=>typeof slot==='number' ? slot : (picks[slot] || null));
+}
+// Rebuild only legal picks in dependency order. A pick on the other
+// side of a changed matchup survives if its team can still advance.
+function normalizePicks(input) {
+  const valid = {};
+  if (!input || typeof input!=='object') return valid;
+  for (const game of GAME_IDS) {
+    const seed = input[game];
+    if (Number.isInteger(seed) && getTeams(game,valid).includes(seed)) valid[game]=seed;
+  }
+  return valid;
+}
+function selectTeam(game,seed) {
+  if (status!=='draft' || !GAME_MAP[game] || !seed || !getTeams(game).includes(seed)) return;
+  if (winners[game]===seed) return;
+  winners=normalizePicks({...winners,[game]:seed});
+  invalidateReview(); saveDraft(); render();
+  if (triedReview) validate(false);
+}
+function buildBracket() {
+  for (const round of ROUNDS) {
+    const column=document.createElement('section'); column.className='round';
+    const heading=document.createElement('h2'); heading.textContent=round.name; column.append(heading);
+    const games=document.createElement('div'); games.className='games'; column.append(games);
+    round.games.forEach(([game],i)=>{
+      const box=document.createElement('div'); box.className='game'; box.dataset.game=game;
+      const label=document.createElement('div'); label.className='game-caption';
+      label.textContent=game==='CH'?'Championship':'Game '+(i+1); box.append(label);
+      const buttons=[0,1].map(index=>{
+        const button=document.createElement('button'); button.type='button'; button.className='team';
+        const seed=document.createElement('span'); seed.className='seed';
+        const name=document.createElement('span'); name.className='team-name';
+        const check=document.createElement('span'); check.className='check'; check.textContent='\u2713'; check.setAttribute('aria-hidden','true');
+        button.append(seed,name,check); box.append(button);
+        button.addEventListener('click',()=>selectTeam(game,getTeams(game)[index]));
+        return {button,seed,name};
+      });
+      gameElements[game]={box,buttons}; games.append(box);
     });
+    $('bracket').append(column);
+  }
 }
-
-function getFixedTeamsInGame(game) {
-    const fixed = [];
-    const gameEl = document.querySelector(`[data-game="${game}"]`);
-    if (!gameEl) return fixed;
-    gameEl.querySelectorAll('.team').forEach(teamEl => {
-        const text = teamEl.textContent.trim();
-        if (text && !text.includes('→') && text.match(/^#\d+/)) {
-            const teamName = text.replace(/^#\d+\s+/, '');
-            fixed.push(teamName);
-        }
+function isClosed() { return !CONFIG.testMode && Date.now()>=Date.parse(CONFIG.deadline); }
+function render() {
+  const locked=status!=='draft';
+  for (const game of GAME_IDS) {
+    const {box,buttons}=gameElements[game];
+    const teams=getTeams(game);
+    box.classList.toggle('missing',triedReview && !winners[game] && !locked);
+    buttons.forEach(({button,seed,name},index)=>{
+      const team=teams[index]; const picked=!!team && winners[game]===team;
+      seed.textContent=team?'#'+team:'';
+      name.textContent=team?CONFIG.teams[team]:'Awaiting '+GAME_MAP[game][index]+' winner';
+      if (!team) name.textContent='Awaiting previous winner';
+      button.disabled=locked || !team;
+      button.classList.toggle('placeholder',!team);
+      button.classList.toggle('selected',picked);
+      button.setAttribute('aria-pressed',String(picked));
+      button.setAttribute('aria-label',team?game+': '+teamLabel(team):game+': awaiting previous winner');
     });
-    return fixed;
+  }
+  const count=Object.keys(winners).length;
+  $('progress').value=count; $('progressText').textContent=count+' of '+GAME_IDS.length+' picks completed';
+  $('reset').disabled=locked;
+  $('copyLink').disabled=count===0 || status==='sending';
+  for (const id of ['name','email','TP']) $(id).disabled=locked;
+  $('reviewButton').disabled=locked || isClosed();
+  $('deadlineNotice').hidden=!isClosed();
+  $('deadlineNotice').textContent='The entry deadline has passed. You can still view or edit a practice bracket, but submissions are closed.';
 }
-
-function getSourceGameForSlot(slotId) {
-    const map = { "QF1T1": "R1G1", "QF2T1": "R1G2", "QF3T1": "R1G3", "QF4T1": "R1G4", "SF1T1": "QF1", "SF1T2": "QF2", "SF2T1": "QF3", "SF2T2": "QF4", "CHT1": "SF1", "CHT2": "SF2" };
-    return map[slotId] || null;
+function announce(message,kind='') { $('message').textContent=message; $('message').className=kind; }
+function invalidateReview() {
+  reviewed=null; $('review').hidden=true; $('reviewMessage').textContent='';
 }
-
-function selectTeam(game, team) {
-    if (!team) return;
-    const oldWinner = winners[game];
-    if (oldWinner !== team) {
-        winners[game] = team;
-        clearDownstream(game);
-        renderBracket();
-        updateValidationMessage();
-    } else {
-        renderBracket();
+function readDetails() { return {name:$('name').value.trim(),email:$('email').value.trim(),TP:$('TP').value.trim()}; }
+function validPoints(value) { return /^\d+$/.test(value) && Number.isInteger(Number(value)) && Number(value)>=0 && Number(value)<=999; }
+function validate(focus) {
+  winners=normalizePicks(winners);
+  const details=readDetails();
+  const fields={name:!!details.name && details.name.length<=150,email:!!details.email && $('email').validity.valid && details.email.length<=254,TP:validPoints(details.TP)};
+  for (const [id,ok] of Object.entries(fields)) $(id).setAttribute('aria-invalid',String(!ok));
+  const missing=GAME_IDS.filter(game=>!winners[game]);
+  const problems=[];
+  if (missing.length) problems.push('Make all '+GAME_IDS.length+' picks ('+missing.length+' remaining).');
+  if (!fields.name) problems.push('Enter your name.');
+  if (!fields.email) problems.push('Enter a valid email address.');
+  if (!fields.TP) problems.push('Enter a whole-number total between 0 and 999.');
+  if (isClosed()) problems.push('The entry deadline has passed.');
+  render();
+  announce(problems.length?problems.join(' '):'All selections made. Ready to review.',problems.length?'error':'success');
+  if (focus && problems.length) {
+    const field=Object.keys(fields).find(id=>!fields[id]);
+    if (missing.length) {
+      const button=gameElements[missing[0]].buttons.find(item=>!item.button.disabled);
+      if (button) button.button.focus();
+    } else if (field) $(field).focus();
+  }
+  return problems.length===0;
+}
+function saveDraft() {
+  if (!storageAvailable) return;
+  try {
+    // Do not persist name or email. Store only local attempt metadata.
+    localStorage.setItem(STORAGE_KEY,JSON.stringify({winners,TP:$('TP').value,status,attempt}));
+  } catch(err) {
+    storageAvailable=false;
+  }
+}
+function restoreDraft() {
+  try {
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved=JSON.parse(raw);
+    winners=normalizePicks(saved.winners);
+    if (typeof saved.TP==='string' && validPoints(saved.TP)) $('TP').value=saved.TP;
+    if (saved.attempt && typeof saved.attempt.id==='string' && ['sending','sent','uncertain'].includes(saved.status)) {
+      attempt=saved.attempt;
+      status=saved.status==='sending'?'uncertain':saved.status;
     }
+  } catch(err) {
+    storageAvailable=false;
+  }
 }
-
-function renderBracket() {
-    document.querySelectorAll('.team').forEach(el => el.classList.remove('selected'));
-    for (const [game, winner] of Object.entries(winners)) {
-        const gameBox = document.querySelector(`[data-game="${game}"]`);
-        if (!gameBox) continue;
-        [...gameBox.querySelectorAll('.team')].forEach(el => {
-            if (el.textContent === getSeededName(winner)) el.classList.add('selected');
-        });
+function parseTeam(value) {
+  const text=String(value).trim();
+  if (/^(?:[1-9]|1[012])$/.test(text)) return Number(text);
+  return Number(Object.keys(CONFIG.teams).find(seed=>CONFIG.teams[seed].toLowerCase()===text.replace(/^#\d+\s+/,'').toLowerCase())) || null;
+}
+function restoreURL() {
+  const url=new URL(location.href), params=url.searchParams;
+  const hasPicks=GAME_IDS.some(game=>params.has(game));
+  const year=params.get('year');
+  // Never replace an outstanding submission attempt silently.
+  if (status==='draft' && (!year || year===String(CONFIG.year))) {
+    if (hasPicks) {
+      winners=normalizePicks(Object.fromEntries(GAME_IDS.map(game=>[game,parseTeam(params.get(game)||'')])));
+      $('TP').value='';
     }
-    ["QF1T1","QF2T1","QF3T1","QF4T1"].forEach(id => { document.getElementById(id).textContent = getSeededName(getWinner(getSourceGameForSlot(id))); });
-    ["SF1T1","SF1T2","SF2T1","SF2T2"].forEach(id => { document.getElementById(id).textContent = getSeededName(getWinner(getSourceGameForSlot(id))); });
-    ["CHT1","CHT2"].forEach(id => { document.getElementById(id).textContent = getSeededName(getWinner(getSourceGameForSlot(id))); });
+    for (const id of ['name','email','TP']) if (params.has(id)) $(id).value=params.get(id);
+  }
+  // Consume imported parameters once so refreshes restore the edited draft.
+  // Strip legacy personal information too; this cannot undo prior server logs.
+  if ([...GAME_IDS,'year','name','email','TP'].some(key=>params.has(key))) {
+    for (const key of [...GAME_IDS,'year','name','email','TP']) params.delete(key);
+    try { history.replaceState(null,'',url.href); } catch(err) { /* local file restrictions */ }
+  }
 }
-
-function updateValidationMessage() {
-    if (!triedSubmit) return;
-    const allGames = ["R1G1","R1G2","R1G3","R1G4","QF1","QF2","QF3","QF4","SF1","SF2","CH"];
-    const validationMessage = document.getElementById("validationMessage");
-    let valid = true;
-    allGames.forEach(g => {
-        const el = document.querySelector(`[data-game="${g}"]`);
-        el.classList.remove("missing");
-        if (!winners[g]) { el.classList.add("missing"); valid = false; }
-    });
-    const tp = document.getElementById("TP").value.trim();
-    const name = document.getElementById("name").value.trim();
-    const email = document.getElementById("email").value.trim();
-    if (!tp || !name || !email) valid = false;
-    validationMessage.style.color = valid ? "green" : "red";
-    validationMessage.textContent = valid ? "All selections made! Ready to submit." : "Please complete all fields and picks.";
+function buildReview() {
+  if (status!=='draft') return;
+  triedReview=true;
+  if (!validate(true)) return;
+  reviewed={...readDetails(),winners:{...winners}};
+  $('reviewDetails').textContent=reviewed.name+' | '+reviewed.email+' | Championship total points: '+reviewed.TP;
+  $('reviewPicks').replaceChildren();
+  for (const round of ROUNDS) {
+    const column=document.createElement('div'); const heading=document.createElement('h3'); heading.textContent=round.name;
+    const list=document.createElement('ul');
+    for (const [game] of round.games) { const li=document.createElement('li'); li.textContent=teamLabel(winners[game]); list.append(li); }
+    column.append(heading,list); $('reviewPicks').append(column);
+  }
+  $('review').hidden=false; $('reviewTitle').focus();
 }
-
-async function validateAndSubmit() {
-    triedSubmit = true;
-    updateValidationMessage();
-    if (document.getElementById("validationMessage").style.color !== "green") return;
-
-    const name = document.getElementById("name").value.trim();
-    const email = document.getElementById("email").value.trim();
-    const tp = document.getElementById("TP").value.trim();
-
-    const formPayload = { [`entry.${entryIDs.name}`]: name, [`entry.${entryIDs.email}`]: email, [`entry.${entryIDs.TP}`]: tp };
-    for (const [game, winner] of Object.entries(winners)) { if (entryIDs[game]) formPayload[`entry.${entryIDs[game]}`] = winner; }
-
-    try {
-        await fetch("https://docs.google.com/forms/d/e/1FAIpQLSe6ak-5Hl4Cui5nGmhZWNtipwdP2OpskMtST3lH_d-rNDylqw/formResponse", {
-            method: "POST", mode: "no-cors", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams(formPayload)
-        });
-        document.getElementById("validationMessage").textContent = "Submission sent! Good luck!";
-    } catch (err) { console.error(err); }
+function newAttemptID() {
+  if (typeof crypto!=='undefined' && typeof crypto.randomUUID==='function') return crypto.randomUUID();
+  return CONFIG.year+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,12);
 }
-
-// --- NEW INITIALIZATION FROM URL ---
-window.addEventListener('DOMContentLoaded', () => {
-    const params = new URLSearchParams(window.location.search);
-    ["name", "email", "TP"].forEach(id => { if (params.has(id)) document.getElementById(id).value = params.get(id); });
-    const order = ["R1G1","R1G2","R1G3","R1G4","QF1","QF2","QF3","QF4","SF1","SF2","CH"];
-    order.forEach(game => { if(params.has(game)) selectTeam(game, params.get(game)); });
-});
+function makePayload(entry) {
+  const payload=new URLSearchParams();
+  for (const id of ['name','email','TP']) payload.set('entry.'+CONFIG.entryIDs[id],entry[id]);
+  for (const game of GAME_IDS) payload.set('entry.'+CONFIG.entryIDs[game],CONFIG.teams[entry.winners[game]]);
+  return payload;
+}
+async function submitEntry() {
+  if (status!=='draft' || !reviewed || !validate(false)) return;
+  const entry={...readDetails(),winners:{...winners}};
+  if (JSON.stringify(entry)!==JSON.stringify(reviewed)) { invalidateReview(); announce('Your entry changed. Please review it again.','error'); return; }
+  status='sending'; attempt={id:newAttemptID(),time:new Date().toISOString(),test:CONFIG.testMode};
+  saveDraft(); render(); $('submit').disabled=true; $('edit').disabled=true;
+  $('reviewMessage').textContent=CONFIG.testMode?'Running test submission...':'Sending entry...';
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),20000);
+  try {
+    if (!CONFIG.testMode) {
+      // no-cors returns an opaque response. It cannot establish that the
+      // response was accepted or saved by Google Forms.
+      await fetch(CONFIG.formURL,{method:'POST',mode:'no-cors',body:makePayload(entry),signal:controller.signal});
+    }
+    status='sent';
+  } catch(err) {
+    status='uncertain';
+  } finally {
+    clearTimeout(timeout); saveDraft(); invalidateReview(); render(); showReceipt(true);
+  }
+}
+function receiptText() {
+  if (!attempt) return '';
+  const details=readDetails();
+  const lines=[CONFIG.title,'Local attempt ID: '+attempt.id,'Attempt time: '+attempt.time,
+    attempt.test?'TEST ONLY - no network submission':status==='sent'?'Request sent; Google Forms acceptance unverified':'Submission outcome uncertain'];
+  if (details.name) lines.push('Name: '+details.name);
+  if (details.email) lines.push('Email: '+details.email);
+  lines.push('Championship total points: '+details.TP,'');
+  for (const round of ROUNDS) {
+    lines.push(round.name+':');
+    for (const [game] of round.games) lines.push('  '+game+': '+teamLabel(winners[game]));
+  }
+  return lines.join('\n');
+}
+function showReceipt(focus=false) {
+  $('receipt').hidden=false;
+  $('receiptTitle').textContent=attempt.test?'Test submission complete':status==='sent'?'Entry request sent':'Submission outcome uncertain';
+  $('receiptStatus').textContent=attempt.test?'Test mode is enabled. No data was sent to Google Forms.':status==='sent'?'Your browser sent the entry request, but Google Forms does not provide a verifiable confirmation. Please save this copy.':'The request was interrupted or could not be verified. It may already have been recorded. Save this copy and check with the organizer before submitting the same entry again.';
+  $('receiptStatus').className=attempt.test?'success':'warning';
+  $('receiptDetails').textContent=receiptText();
+  announce('');
+  if (focus) $('receiptTitle').focus();
+}
+function resetEntry(keepContact) {
+  winners={}; triedReview=false; status='draft'; attempt=null; invalidateReview();
+  $('TP').value='';
+  if (!keepContact) { $('name').value=''; $('email').value=''; }
+  for (const id of ['name','email','TP']) $(id).removeAttribute('aria-invalid');
+  $('receipt').hidden=true; $('submit').disabled=false; $('edit').disabled=false; announce('');
+  // Remove restored picks so a refresh won't bring back the old entry.
+  const url=new URL(location.href);
+  for (const key of [...GAME_IDS,'year','name','email','TP']) url.searchParams.delete(key);
+  try { history.replaceState(null,'',url.href); } catch(err) { /* local file restrictions */ }
+  saveDraft(); render();
+}
+async function copyPicksLink() {
+  const url=new URL(location.href);
+  for (const key of [...GAME_IDS,'name','email','TP','year']) url.searchParams.delete(key);
+  url.searchParams.set('year',CONFIG.year);
+  for (const game of GAME_IDS) if (winners[game]) url.searchParams.set(game,CONFIG.teams[winners[game]]);
+  if (validPoints($('TP').value)) url.searchParams.set('TP',$('TP').value);
+  try { await navigator.clipboard.writeText(url.href); announce('Picks link copied. It does not contain your name or email.','success'); }
+  catch(err) { window.prompt('Copy this link (no name or email):',url.href); }
+}
+function initialize() {
+  document.title=CONFIG.title; $('title').textContent=CONFIG.title;
+  $('rules').textContent='Pick the winner of each game. The most correct responses wins. $'+CONFIG.entryFee+' per sheet; you can play as many sheets as you like. Payouts will be determined based on the number of people in the pool.';
+  $('payment').textContent='Payments can be sent to: '+CONFIG.payment;
+  const deadline=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'full',timeStyle:'short'}).format(new Date(CONFIG.deadline));
+  $('deadline').textContent='Entry deadline: '+deadline+' ET'+(CONFIG.testMode?' | TEST MODE - no submissions will be sent.':'');
+  buildBracket(); restoreDraft(); restoreURL(); saveDraft(); render();
+  if (status==='sent' || status==='uncertain') showReceipt();
+  $('entry').addEventListener('submit',event=>{event.preventDefault();buildReview();});
+  for (const id of ['name','email','TP']) $(id).addEventListener('input',()=>{
+    invalidateReview(); if(id==='TP') saveDraft(); if(triedReview) validate(false);
+  });
+  $('edit').addEventListener('click',()=>{invalidateReview();$('reviewButton').focus();});
+  $('submit').addEventListener('click',submitEntry);
+  $('reset').addEventListener('click',()=>{if(confirm('Clear all picks and the tiebreaker?')) resetEntry(true);});
+  $('another').addEventListener('click',()=>{
+    if (status==='uncertain' && !confirm('The previous request may have been recorded. Start a different entry anyway?')) return;
+    resetEntry(true); $('bracket').scrollIntoView({behavior:'smooth'});
+  });
+  $('copyLink').addEventListener('click',copyPicksLink);
+  $('download').addEventListener('click',()=>{
+    const url=URL.createObjectURL(new Blob([receiptText()],{type:'text/plain;charset=utf-8'}));
+    const a=document.createElement('a'); a.href=url; a.download='CFP-'+CONFIG.year+'-'+attempt.id+'.txt'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  setInterval(()=>{if(isClosed()) { $('reviewButton').disabled=true; $('submit').disabled=true; $('deadlineNotice').hidden=false; }},1000);
+}
+initialize();
 </script>
 </body>
 </html>
